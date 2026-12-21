@@ -165,13 +165,22 @@ def check_raster_file(src_path: str) -> ValidationInfo:  # pragma: no cover
                     )
 
             for i in range(len(data_offsets) - 2, 0, -1):
-                if data_offsets[i] < data_offsets[i + 1]:
+                if (
+                    data_offsets[i] != 0
+                    and data_offsets[i + 1] != 0
+                    and data_offsets[i] < data_offsets[i + 1]
+                ):
                     errors.append(
                         "The offset of the first block of overview of index {} should "
                         "be after the one of the overview of index {}".format(i - 1, i)
                     )
 
-            if len(data_offsets) >= 2 and data_offsets[0] < data_offsets[1]:
+            if (
+                len(data_offsets) >= 2
+                and data_offsets[0] != 0
+                and data_offsets[1] != 0
+                and data_offsets[0] < data_offsets[1]
+            ):
                 errors.append(
                     "The offset of the first block of the main resolution image "
                     "should be after the one of the overview of index {}".format(

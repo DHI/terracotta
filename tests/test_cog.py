@@ -184,3 +184,48 @@ def test_validate_not_gtiff(tmpdir):
         dst.write(raster_data, 1)
 
     assert not cog.validate(outfile)
+
+
+def test_validate_sparse_zero_first_block(tmpdir):
+    from terracotta import cog
+
+    outfile = str(tmpdir / "sparse.tif")
+    profile = BASE_PROFILE.copy()
+    profile.update(
+        height=1024,
+        width=1024,
+        transform=affine.Affine(1.0, 0.0, 0.0, 0.0, -1.0, 1024.0),
+        tiled=True,
+        blockxsize=256,
+        blockysize=256,
+        compress="DEFLATE",
+    )
+    raster_data = np.zeros((1024, 1024), dtype=np.uint16)
+    raster_data[768:, 768:] = 1
+
+    with rasterio.open(outfile, "w", **profile) as dst:
+        dst.write(raster_data, 1)
+        dst.build_overviews([2**j for j in range(1, 6)], Resampling.average)
+
+    sparse_outfile = str(tmpdir / "sparse_cog.tif")
+    copy(
+        outfile,
+        sparse_outfile,
+        driver="COG",
+        BLOCKSIZE=256,
+        COMPRESS="DEFLATE",
+        SPARSE_OK=True,
+        OVERVIEWS="FORCE_USE_EXISTING",
+    )
+
+    with rasterio.open(sparse_outfile) as src:
+        main_offset = src.get_tag_item("BLOCK_OFFSET_0_0", "TIFF", bidx=1)
+        overview_offsets = [
+            src.get_tag_item("BLOCK_OFFSET_0_0", "TIFF", bidx=1, ovr=ix)
+            for ix in range(len(src.overviews(1)))
+        ]
+
+    assert not main_offset
+    assert not overview_offsets[0]
+    assert overview_offsets[-1]
+    assert cog.validate(sparse_outfile)
